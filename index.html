@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cookie-Based Authentication (Stateless) — Visual Guide</title>
+<style>
+  /* ---------- print + page geometry ---------- */
+  @page { size: A4; margin: 13mm 12mm; }
+  html, body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: #1f2733;
+    font-size: 13px;
+    line-height: 1.45;
+    background: #ffffff;
+  }
+
+  /* ---------- color tokens (one legend, reused everywhere) ---------- */
+  :root{
+    --user:#6b7280;   --user-bg:#f3f4f6;
+    --react:#2563eb;  --react-bg:#e8f0ff;
+    --browser:#d97706;--browser-bg:#fff4e3;
+    --spring:#16a34a; --spring-bg:#e7f7ec;
+    --store:#7c3aed;  --store-bg:#f1eafe;
+    --cookie:#be123c; --cookie-bg:#ffe9ee;
+    --ink:#1f2733;    --muted:#5b6573;
+  }
+
+  /* ---------- section / page structure ---------- */
+  .section { page-break-before: always; padding-top: 4px; }
+  .cover   { page-break-before: avoid; }
+  .sec-head{
+    display:flex; align-items:center; gap:10px;
+    border-bottom:3px solid #1f2733; padding-bottom:7px; margin-bottom:14px;
+  }
+  .sec-num{
+    background:#1f2733; color:#fff; font-weight:700; font-size:15px;
+    width:30px; height:30px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+  }
+  .sec-title{ font-size:19px; font-weight:700; letter-spacing:.2px; }
+  .sec-sub{ font-size:12px; color:var(--muted); margin-left:auto; }
+
+  /* ---------- cover ---------- */
+  .cover-wrap{
+    border:2px solid #1f2733; border-radius:14px; padding:30px 28px;
+    background:linear-gradient(135deg,#f8fbff 0%,#f5f3ff 100%); text-align:center;
+  }
+  .cover-kicker{ color:var(--react); font-weight:700; letter-spacing:2px; font-size:12px; text-transform:uppercase; }
+  .cover-title{ font-size:30px; font-weight:800; margin:10px 0 6px; line-height:1.15; }
+  .cover-cookie{ font-size:46px; }
+  .cover-sub{ color:var(--muted); font-size:14px; max-width:560px; margin:6px auto 0; }
+  .cover-tag{
+    display:inline-block; margin-top:14px; background:#1f2733; color:#fff;
+    padding:5px 14px; border-radius:20px; font-size:12px; font-weight:600;
+  }
+  .audience{
+    margin-top:16px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;
+  }
+  .audience span{
+    background:#fff; border:1px solid #d7dce3; border-radius:18px;
+    padding:4px 12px; font-size:11px; color:var(--muted);
+  }
+
+  /* ---------- legend ---------- */
+  .legend{
+    display:flex; gap:8px; flex-wrap:wrap; justify-content:center;
+    margin-top:20px;
+  }
+  .legend .lg{
+    display:flex; align-items:center; gap:6px; font-size:11px; font-weight:600;
+    border:1.5px solid; border-radius:8px; padding:5px 10px; background:#fff;
+  }
+  .lg-emoji{ font-size:15px; }
+
+  /* ---------- generic nodes / flow ---------- */
+  .flow{ display:flex; flex-direction:column; align-items:stretch; gap:0; }
+  .flow.center{ align-items:center; }
+  .node{
+    position:relative; border:1.6px solid; border-left-width:7px;
+    border-radius:10px; padding:9px 12px 9px 14px; background:#fff;
+    display:flex; align-items:flex-start; gap:10px; width:100%;
+  }
+  .node .emoji{ font-size:20px; flex:0 0 auto; line-height:1.1; }
+  .node .body{ flex:1; }
+  .node .who{ font-weight:700; font-size:12.5px; }
+  .node .act{ font-size:12px; color:var(--ink); margin-top:1px; }
+  .badge{
+    position:absolute; top:-9px; left:-9px; width:22px; height:22px; border-radius:50%;
+    color:#fff; font-weight:700; font-size:12px;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 1px 2px rgba(0,0,0,.2);
+  }
+  .node.user   { border-color:var(--user);    background:var(--user-bg); }
+  .node.react  { border-color:var(--react);   background:var(--react-bg); }
+  .node.browser{ border-color:var(--browser); background:var(--browser-bg); }
+  .node.spring { border-color:var(--spring);  background:var(--spring-bg); }
+  .node.store  { border-color:var(--store);   background:var(--store-bg); }
+  .b-user{background:var(--user);} .b-react{background:var(--react);}
+  .b-browser{background:var(--browser);} .b-spring{background:var(--spring);}
+  .b-store{background:var(--store);}
+
+  .arrow{ display:flex; flex-direction:column; align-items:center; padding:3px 0; }
+  .arrow .lbl{ font-size:10.5px; color:var(--muted); font-style:italic; margin-bottom:1px; }
+  .arrow .glyph{ color:#9aa3af; font-size:17px; line-height:.7; font-weight:700; }
+
+  /* chips (the only "code" we allow) ---------- */
+  .chip{
+    display:inline-block; font-family:"SF Mono",Consolas,"Liberation Mono",monospace;
+    font-size:10.5px; background:#0f172a; color:#e2e8f0; padding:2px 7px;
+    border-radius:5px; margin:2px 3px 0 0; white-space:nowrap;
+  }
+  .chip.cookie{ background:#7f1020; }
+  .chip.kill{ background:#4b5563; text-decoration:line-through; }
+  .chip.warn{ background:#9a3412; }
+
+  /* callouts ---------- */
+  .callout{
+    margin:9px 0; border-radius:9px; padding:9px 12px; font-size:12px; font-weight:600;
+    display:flex; gap:8px; align-items:flex-start;
+  }
+  .callout .ic{ font-size:16px; flex:0 0 auto; }
+  .callout.key{ background:#fffbe6; border:1.5px solid #f0c000; color:#7a5b00; }
+  .callout.lock{ background:#eef6ff; border:1.5px solid #93b8f0; color:#1e417a; }
+  .callout.warn{ background:#fff1f1; border:1.5px solid #f1a0a0; color:#8a1c1c; }
+
+  .stage-label{
+    font-size:13px; font-weight:800; color:#fff; background:#334155;
+    display:inline-block; padding:4px 12px; border-radius:7px; margin:2px 0 8px;
+  }
+  .stage{ break-inside:avoid; margin-bottom:16px; }
+
+  /* concept tiles ---------- */
+  .tiles{ display:flex; gap:12px; }
+  .tile{
+    flex:1; border:1.5px solid #d7dce3; border-radius:11px; padding:14px 13px; text-align:center;
+    background:#fbfcfe;
+  }
+  .tile .ti{ font-size:30px; }
+  .tile .tt{ font-weight:700; font-size:13px; margin:7px 0 4px; }
+  .tile .td{ font-size:11.5px; color:var(--muted); }
+  .tile-arrow{ display:flex; align-items:center; font-size:22px; color:#c0c6cf; font-weight:700; }
+
+  /* cookie anatomy ---------- */
+  .anatomy{
+    margin-top:16px; border:1.5px dashed var(--cookie); border-radius:12px;
+    padding:14px; background:var(--cookie-bg);
+  }
+  .anatomy h4{ font-size:13px; color:var(--cookie); margin-bottom:8px; }
+  .attrs{ display:flex; gap:8px; flex-wrap:wrap; }
+  .attr{
+    background:#fff; border:1.4px solid #f0b6c2; border-radius:9px; padding:8px 10px; flex:1 1 150px;
+  }
+  .attr .an{ font-family:"SF Mono",Consolas,monospace; font-weight:700; font-size:11.5px; color:var(--cookie); }
+  .attr .ad{ font-size:11px; color:var(--muted); margin-top:2px; }
+
+  /* pros / cons ---------- */
+  .pc{ display:flex; gap:14px; }
+  .panel{ flex:1; border-radius:12px; padding:14px; border:1.6px solid; }
+  .panel.pros{ background:#edfbf1; border-color:#56c47e; }
+  .panel.cons{ background:#fdf0ef; border-color:#e88a82; }
+  .panel h3{ font-size:14px; margin-bottom:9px; display:flex; align-items:center; gap:7px; }
+  .panel.pros h3{ color:#0f7a3d; }
+  .panel.cons h3{ color:#b3261e; }
+  .panel ul{ list-style:none; }
+  .panel li{ font-size:12px; padding:5px 0 5px 24px; position:relative; border-top:1px solid rgba(0,0,0,.06); }
+  .panel li:first-child{ border-top:none; }
+  .panel li b{ font-weight:700; }
+  .panel.pros li::before{ content:"✓"; position:absolute; left:4px; color:#0f7a3d; font-weight:800; }
+  .panel.cons li::before{ content:"✗"; position:absolute; left:4px; color:#b3261e; font-weight:800; }
+
+  /* three-way comparison ---------- */
+  .three{ display:flex; gap:10px; align-items:stretch; }
+  .col{ flex:1; border:1.6px solid #d7dce3; border-radius:12px; overflow:hidden; background:#fff; }
+  .col-head{ padding:9px 10px; color:#fff; }
+  .col-head .ch-t{ font-weight:800; font-size:13px; }
+  .col-head .ch-s{ font-size:10.5px; opacity:.92; }
+  .col.a .col-head{ background:var(--spring); }
+  .col.b .col-head{ background:var(--browser); }
+  .col.c .col-head{ background:var(--store); }
+  .col-body{ padding:10px 9px; }
+  .mini .mnode{
+    border:1.3px solid; border-left-width:6px; border-radius:8px; padding:6px 8px; font-size:11px; background:#fff;
+  }
+  .mini .mnode .mw{ font-weight:700; }
+  .mini .marrow{ text-align:center; color:#aab; font-size:13px; font-weight:700; line-height:1.1; padding:2px 0; }
+  .col-flag{
+    margin-top:9px; font-size:11px; font-weight:700; padding:7px 8px; border-radius:7px; text-align:center;
+  }
+  .flag-good{ background:#e7f7ec; color:#0f7a3d; border:1px solid #9bdcb1; }
+  .flag-warn{ background:#fff1f1; color:#b3261e; border:1px solid #f1a0a0; }
+  .flag-state{ background:#f1eafe; color:#5b21b6; border:1px solid #c4abf5; }
+
+  /* matrix table ---------- */
+  table.matrix{ width:100%; border-collapse:collapse; margin-top:16px; font-size:11.5px; }
+  table.matrix th, table.matrix td{ border:1px solid #d7dce3; padding:7px 8px; text-align:center; }
+  table.matrix thead th{ color:#fff; font-size:12px; }
+  table.matrix thead th:nth-child(1){ background:#1f2733; text-align:left; }
+  table.matrix thead th.a{ background:var(--spring); }
+  table.matrix thead th.b{ background:var(--browser); }
+  table.matrix thead th.c{ background:var(--store); }
+  table.matrix tbody td:first-child{ text-align:left; font-weight:600; background:#f7f9fc; }
+  table.matrix tbody tr:nth-child(even) td{ background:#fbfcfe; }
+  table.matrix tbody tr:nth-child(even) td:first-child{ background:#f1f4f9; }
+  .yes{ color:#0f7a3d; font-weight:700; }
+  .no{ color:#b3261e; font-weight:700; }
+  .mid{ color:#b45309; font-weight:700; }
+
+  /* decision cards ---------- */
+  .cards{ display:flex; flex-direction:column; gap:10px; }
+  .card{
+    display:flex; gap:12px; align-items:center;
+    border:1.5px solid #d7dce3; border-radius:11px; padding:11px 13px; background:#fff;
+    border-left-width:7px;
+  }
+  .card .cscene{ flex:0 0 150px; }
+  .card .cscene .cs-t{ font-size:12.5px; font-weight:800; }
+  .card .cscene .cs-icons{ font-size:18px; margin-top:2px; }
+  .card .cpick{ flex:1; }
+  .card .cpick .cp-rec{ font-weight:800; font-size:12.5px; color:#0f7a3d; }
+  .card .cpick .cp-why{ font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .card.web   { border-left-color:var(--react); }
+  .card.mobile{ border-left-color:var(--browser); }
+  .card.ent   { border-left-color:var(--store); }
+  .card.scale { border-left-color:var(--spring); }
+  .card.public{ border-left-color:var(--cookie); }
+  .rec-badge{
+    background:#0f7a3d; color:#fff; font-size:10px; font-weight:700; padding:3px 7px; border-radius:12px;
+    white-space:nowrap;
+  }
+  .default-banner{
+    margin-top:16px; background:linear-gradient(135deg,#0f7a3d,#16a34a); color:#fff;
+    border-radius:12px; padding:14px 16px; text-align:center;
+  }
+  .default-banner .db-t{ font-size:12px; opacity:.9; letter-spacing:1px; text-transform:uppercase; font-weight:700; }
+  .default-banner .db-m{ font-size:15px; font-weight:800; margin-top:4px; }
+
+  .footnote{ margin-top:10px; font-size:10.5px; color:var(--muted); text-align:center; }
+
+  /* author footer (print default) */
+  .author{ margin-top:24px; padding-top:12px; border-top:1.5px solid #d7dce3; text-align:center; font-size:12.5px; color:#5b6573; }
+  .author b{ color:#1f2733; }
+
+  /* ===================================================================
+     SCREEN (browser) view — responsive, well-spaced "page".
+     Scoped to @media screen, so the printed PDF is NOT affected at all.
+     =================================================================== */
+  @media screen {
+    body{ background:#e9edf3; padding:32px 18px; }
+    .cover{ max-width:960px; margin:0 auto 24px; }
+    .section{
+      max-width:960px; margin:0 auto 24px;
+      background:#fff; padding:30px 34px 34px;
+      border-radius:16px; box-shadow:0 6px 22px rgba(20,30,50,.09);
+      page-break-before:auto;            /* no page logic on screen */
+    }
+    .author{
+      max-width:960px; margin:0 auto 10px; background:#fff;
+      padding:18px 34px; border-radius:16px; border-top:none;
+      box-shadow:0 6px 22px rgba(20,30,50,.09);
+    }
+  }
+  /* narrow screens / phones — stack the multi-column blocks */
+  @media screen and (max-width:760px){
+    .cover, .section, .author{ padding-left:18px; padding-right:18px; }
+    .tiles, .pc, .three{ flex-direction:column; }
+    .tile-arrow{ transform:rotate(90deg); margin:2px 0; }
+    .three .col{ width:100%; }
+    table.matrix{ display:block; overflow-x:auto; white-space:nowrap; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<div class="cover">
+  <div class="cover-wrap">
+    <div class="cover-cookie">🍪🔒</div>
+    <div class="cover-kicker">Visual Guide • No Doubts Edition</div>
+    <div class="cover-title">Cookie-Based Authentication<br><span style="color:#2563eb">(Stateless)</span> — How It Really Works</div>
+    <div class="cover-sub">A picture-first walkthrough: from the moment a user clicks <b>Login</b>, to how the browser silently carries the cookie on every API call, to how <b>Logout</b> clears it.</div>
+    <div class="cover-tag">⚛️ React  +  🍃 Spring Boot</div>
+  </div>
+
+  <div class="legend">
+    <div class="lg" style="border-color:var(--user)"><span class="lg-emoji">👤</span>User</div>
+    <div class="lg" style="border-color:var(--react)"><span class="lg-emoji">⚛️</span>React (Frontend)</div>
+    <div class="lg" style="border-color:var(--browser)"><span class="lg-emoji">🌐</span>Browser / Cookie&nbsp;Jar</div>
+    <div class="lg" style="border-color:var(--spring)"><span class="lg-emoji">🍃</span>Spring Boot (Backend)</div>
+    <div class="lg" style="border-color:var(--store)"><span class="lg-emoji">🗄️</span>Session Store / Redis</div>
+    <div class="lg" style="border-color:var(--cookie)"><span class="lg-emoji">🍪</span>Cookie / Token</div>
+  </div>
+</div>
+
+<!-- ============================ SECTION 1 ============================ -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-num">1</div>
+    <div class="sec-title">What is Cookie-Based (Stateless) Auth?</div>
+    <div class="sec-sub">The big idea in 3 tiles</div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile">
+      <div class="ti">🧠❌</div>
+      <div class="tt">HTTP has no memory</div>
+      <div class="td">Every request is a stranger. The server forgets you the instant it replies.</div>
+    </div>
+    <div class="tile-arrow">→</div>
+    <div class="tile">
+      <div class="ti">🍪</div>
+      <div class="tt">A cookie carries your proof</div>
+      <div class="td">After login the backend hands the browser a signed token (JWT) inside a cookie.</div>
+    </div>
+    <div class="tile-arrow">→</div>
+    <div class="tile">
+      <div class="ti">⚖️</div>
+      <div class="tt">Stateless = server stores nothing</div>
+      <div class="td">The backend keeps <b>no session</b>. The token itself proves who you are, every time.</div>
+    </div>
+  </div>
+
+  <div class="callout key" style="margin-top:16px">
+    <span class="ic">🔑</span>
+    <span><b>One-line definition:</b> The backend puts a signed token in an <b>HttpOnly cookie</b>. The browser stores it and re-sends it automatically on every request. The server just verifies the token — it remembers nothing about you.</span>
+  </div>
+
+  <div class="anatomy">
+    <h4>🍪 Anatomy of the cookie the backend sends (<span style="font-family:monospace">Set-Cookie</span>)</h4>
+    <div class="attrs">
+      <div class="attr"><div class="an">HttpOnly</div><div class="ad">JavaScript <b>cannot</b> read it → safe from XSS token theft.</div></div>
+      <div class="attr"><div class="an">Secure</div><div class="ad">Sent only over HTTPS → never travels in plain text.</div></div>
+      <div class="attr"><div class="an">SameSite=Lax</div><div class="ad">Not sent on shady cross-site requests → CSRF guard.</div></div>
+      <div class="attr"><div class="an">Path=/</div><div class="ad">Which URLs the cookie applies to (here: the whole site).</div></div>
+      <div class="attr"><div class="an">Max-Age</div><div class="ad">How long the cookie lives before the browser drops it.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ SECTION 2 ============================ -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-num">2</div>
+    <div class="sec-title">The Full Lifecycle — Login → Use → Logout</div>
+    <div class="sec-sub">Follow the cookie 🍪</div>
+  </div>
+
+  <!-- STAGE A: LOGIN -->
+  <div class="stage">
+    <div class="stage-label">🅐 &nbsp;LOGIN — the cookie is born</div>
+    <div class="flow">
+      <div class="node user"><span class="badge b-user">1</span><span class="emoji">👤</span>
+        <div class="body"><div class="who">User</div><div class="act">Clicks the <b>“Login”</b> button and types username + password.</div></div></div>
+      <div class="arrow"><span class="lbl">submits credentials</span><span class="glyph">▼</span></div>
+      <div class="node react"><span class="badge b-react">2</span><span class="emoji">⚛️</span>
+        <div class="body"><div class="who">React</div><div class="act">Sends the credentials to the backend.<br><span class="chip">POST /login</span><span class="chip">credentials:'include'</span></div></div></div>
+      <div class="arrow"><span class="lbl">over HTTPS</span><span class="glyph">▼</span></div>
+      <div class="node spring"><span class="badge b-spring">3</span><span class="emoji">🍃</span>
+        <div class="body"><div class="who">Spring Boot</div><div class="act">Checks the password, then <b>generates a signed JWT</b> (no session saved anywhere).</div></div></div>
+      <div class="arrow"><span class="lbl">puts the token in a cookie</span><span class="glyph">▼</span></div>
+      <div class="node spring"><span class="badge b-spring">4</span><span class="emoji">🍃</span>
+        <div class="body"><div class="who">Spring Boot → response</div><div class="act">Replies with a <b>Set-Cookie</b> header:<br>
+        <span class="chip cookie">Set-Cookie: access_token=JWT</span><span class="chip">HttpOnly</span><span class="chip">Secure</span><span class="chip">SameSite=Lax</span></div></div></div>
+      <div class="arrow"><span class="lbl">browser receives header</span><span class="glyph">▼</span></div>
+      <div class="node browser"><span class="badge b-browser">5</span><span class="emoji">🌐</span>
+        <div class="body"><div class="who">Browser</div><div class="act"><b>Stores the cookie automatically</b> in its cookie jar. No React code needed.</div></div></div>
+    </div>
+    <div class="callout lock">
+      <span class="ic">🔒</span>
+      <span><b>HttpOnly = React can’t see the token.</b> Only the browser holds it. So even if a malicious script runs on the page, it cannot read or steal the cookie.</span>
+    </div>
+  </div>
+
+  <!-- STAGE B: API CALLS -->
+  <div class="stage">
+    <div class="stage-label">🅑 &nbsp;EVERY API CALL AFTER LOGIN — the cookie rides along by itself</div>
+    <div class="flow">
+      <div class="node react"><span class="badge b-react">1</span><span class="emoji">⚛️</span>
+        <div class="body"><div class="who">React</div><div class="act">Calls a protected API. It does <b>NOT</b> attach any token.<br><span class="chip">GET /patients</span><span class="chip">credentials:'include'</span></div></div></div>
+      <div class="arrow"><span class="lbl">browser steps in</span><span class="glyph">▼</span></div>
+      <div class="node browser"><span class="badge b-browser">2</span><span class="emoji">🌐</span>
+        <div class="body"><div class="who">Browser</div><div class="act"><b>Automatically attaches the cookie</b> to the request.<br><span class="chip cookie">Cookie: access_token=JWT</span></div></div></div>
+      <div class="arrow"><span class="lbl">request arrives with cookie</span><span class="glyph">▼</span></div>
+      <div class="node spring"><span class="badge b-spring">3</span><span class="emoji">🍃</span>
+        <div class="body"><div class="who">Spring Boot</div><div class="act">Reads the JWT from the cookie → verifies signature + expiry → builds the <b>SecurityContext</b>. No DB/session lookup.</div></div></div>
+      <div class="arrow"><span class="lbl">returns protected data</span><span class="glyph">▼</span></div>
+      <div class="node react"><span class="badge b-react">4</span><span class="emoji">⚛️</span>
+        <div class="body"><div class="who">React</div><div class="act">Receives the data and renders the screen. 🎉</div></div></div>
+    </div>
+    <div class="callout key">
+      <span class="ic">⭐</span>
+      <span><b>The “magic” everyone asks about:</b> React never touches the token. The <b>browser sends the cookie on its own</b>, on every request to that domain — login, page refresh, new tab, all of it.</span>
+    </div>
+  </div>
+
+  <!-- STAGE C: LOGOUT -->
+  <div class="stage">
+    <div class="stage-label">🅒 &nbsp;LOGOUT — the cookie is cleared</div>
+    <div class="flow">
+      <div class="node react"><span class="badge b-react">1</span><span class="emoji">⚛️</span>
+        <div class="body"><div class="who">User clicks “Logout” → React</div><div class="act"><span class="chip">POST /logout</span> (the cookie rides along automatically).</div></div></div>
+      <div class="arrow"><span class="lbl">backend overwrites the cookie</span><span class="glyph">▼</span></div>
+      <div class="node spring"><span class="badge b-spring">2</span><span class="emoji">🍃</span>
+        <div class="body"><div class="who">Spring Boot → response</div><div class="act">Sends back an <b>empty, instantly-expired</b> cookie:<br><span class="chip kill">access_token=</span><span class="chip warn">Max-Age=0</span></div></div></div>
+      <div class="arrow"><span class="lbl">expiry = 0 seconds</span><span class="glyph">▼</span></div>
+      <div class="node browser"><span class="badge b-browser">3</span><span class="emoji">🌐</span>
+        <div class="body"><div class="who">Browser</div><div class="act"><b>Deletes the cookie immediately</b> from the jar.</div></div></div>
+      <div class="arrow"><span class="lbl">next request has no cookie</span><span class="glyph">▼</span></div>
+      <div class="node spring"><span class="badge b-spring">4</span><span class="emoji">🔒</span>
+        <div class="body"><div class="who">Result</div><div class="act">Any further API call arrives with no cookie → backend replies <b>401 Unauthorized</b> → user is logged out.</div></div></div>
+    </div>
+    <div class="callout warn">
+      <span class="ic">⚠️</span>
+      <span><b>Stateless catch:</b> a JWT that was already copied stays valid until it expires — clearing the cookie only stops <i>this</i> browser. Mitigate with
+      <span class="chip">short-lived tokens</span> <span class="chip">refresh-token rotation</span> <span class="chip">server blacklist / Redis</span>.</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ SECTION 3 ============================ -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-num">3</div>
+    <div class="sec-title">Pros &amp; Cons (Stateless HttpOnly Cookie)</div>
+    <div class="sec-sub">The honest trade-off</div>
+  </div>
+
+  <div class="pc">
+    <div class="panel pros">
+      <h3>👍 Pros</h3>
+      <ul>
+        <li><b>XSS-safe token.</b> HttpOnly means JavaScript can’t read or steal it.</li>
+        <li><b>Browser does the work.</b> Cookie is stored &amp; re-sent automatically — almost no frontend auth code.</li>
+        <li><b>Scales effortlessly.</b> No server session = any backend instance can verify the token. Great for load-balanced / serverless.</li>
+        <li><b>Spring Security friendly.</b> Fits the standard filter → SecurityContext flow cleanly.</li>
+        <li><b>Survives refresh &amp; new tabs.</b> Auth state lives in the browser, not in React memory.</li>
+      </ul>
+    </div>
+    <div class="panel cons">
+      <h3>👎 Cons</h3>
+      <ul>
+        <li><b>Logout needs extra work.</b> A self-contained JWT stays valid till expiry → need short TTL + rotation/blacklist.</li>
+        <li><b>CSRF protection required.</b> Because the browser auto-sends the cookie, add SameSite + a CSRF token for state-changing calls.</li>
+        <li><b>Cross-domain is fiddly.</b> Different frontend/backend domains need careful CORS + <span class="chip">SameSite=None; Secure</span>.</li>
+        <li><b>Not native for mobile.</b> Mobile apps have no browser cookie jar (see Section 5).</li>
+        <li><b>Token can’t be “patched”.</b> To change roles/claims you must reissue the token.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ SECTION 4 ============================ -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-num">4</div>
+    <div class="sec-title">Three Approaches, Side by Side</div>
+    <div class="sec-sub">Same colors • same legend</div>
+  </div>
+
+  <div class="three">
+    <!-- A -->
+    <div class="col a">
+      <div class="col-head"><div class="ch-t">Ⓐ Stateless Cookie</div><div class="ch-s">JWT in HttpOnly cookie · backend-managed</div></div>
+      <div class="col-body mini">
+        <div class="mnode react" style="border-color:var(--react)"><span class="mw">⚛️ React</span> → POST /login</div>
+        <div class="marrow">▼</div>
+        <div class="mnode spring" style="border-color:var(--spring)"><span class="mw">🍃 Backend</span> → Set-Cookie <b>HttpOnly</b> JWT</div>
+        <div class="marrow">▼</div>
+        <div class="mnode browser" style="border-color:var(--browser)"><span class="mw">🌐 Browser</span> auto-stores &amp; auto-sends 🍪</div>
+        <div class="marrow">▼</div>
+        <div class="mnode spring" style="border-color:var(--spring)"><span class="mw">🍃 Backend</span> verifies token · <b>no session</b></div>
+        <div class="col-flag flag-good">🔒 JS can’t read token · scales well</div>
+      </div>
+    </div>
+    <!-- B -->
+    <div class="col b">
+      <div class="col-head"><div class="ch-t">Ⓑ Frontend Cookie Token</div><div class="ch-s">JS holds token · localStorage / readable cookie</div></div>
+      <div class="col-body mini">
+        <div class="mnode react" style="border-color:var(--react)"><span class="mw">⚛️ React</span> → POST /login</div>
+        <div class="marrow">▼</div>
+        <div class="mnode spring" style="border-color:var(--spring)"><span class="mw">🍃 Backend</span> returns JWT in <b>response body</b></div>
+        <div class="marrow">▼</div>
+        <div class="mnode react" style="border-color:var(--react)"><span class="mw">⚛️ React</span> saves token &amp; <b>manually</b> attaches it</div>
+        <div class="marrow">▼</div>
+        <div class="mnode spring" style="border-color:var(--spring)"><span class="mw">🍃 Backend</span> reads <span class="chip" style="background:#1e293b">Authorization: Bearer</span></div>
+        <div class="col-flag flag-warn">🔓 JS can read token → higher XSS risk</div>
+      </div>
+    </div>
+    <!-- C -->
+    <div class="col c">
+      <div class="col-head"><div class="ch-t">Ⓒ Session Cookie</div><div class="ch-s">JSESSIONID · server keeps the state</div></div>
+      <div class="col-body mini">
+        <div class="mnode react" style="border-color:var(--react)"><span class="mw">⚛️ React</span> → POST /login</div>
+        <div class="marrow">▼</div>
+        <div class="mnode store" style="border-color:var(--store)"><span class="mw">🗄️ Server</span> creates session · stores <b>JSESSIONID→user</b></div>
+        <div class="marrow">▼</div>
+        <div class="mnode browser" style="border-color:var(--browser)"><span class="mw">🌐 Browser</span> auto-sends JSESSIONID 🍪</div>
+        <div class="marrow">▼</div>
+        <div class="mnode store" style="border-color:var(--store)"><span class="mw">🗄️ Server</span> <b>looks up</b> session every request</div>
+        <div class="col-flag flag-state">🗄️ Server holds state · easy logout</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- matrix -->
+  <table class="matrix">
+    <thead>
+      <tr><th>Feature</th><th class="a">Ⓐ Stateless Cookie</th><th class="b">Ⓑ Frontend Cookie Token</th><th class="c">Ⓒ Session Cookie</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Server stores state?</td><td class="yes">No ✓</td><td class="yes">No ✓</td><td class="no">Yes ✗</td></tr>
+      <tr><td>XSS resistance (token theft)</td><td class="yes">High ✓</td><td class="no">Low ✗</td><td class="yes">High ✓</td></tr>
+      <tr><td>Scales horizontally</td><td class="yes">High ✓</td><td class="yes">High ✓</td><td class="mid">Medium ◑</td></tr>
+      <tr><td>Logout simplicity</td><td class="mid">Medium ◑</td><td class="mid">Medium ◑</td><td class="yes">High ✓</td></tr>
+      <tr><td>Mobile-friendly</td><td class="mid">Medium ◑</td><td class="yes">High ✓</td><td class="mid">Medium ◑</td></tr>
+      <tr><td>Browser sends it automatically</td><td class="yes">Yes ✓</td><td class="no">No ✗ (manual)</td><td class="yes">Yes ✓</td></tr>
+      <tr><td>Frontend code complexity</td><td class="yes">Low ✓</td><td class="no">High ✗</td><td class="yes">Low ✓</td></tr>
+    </tbody>
+  </table>
+  <div class="footnote">✓ = strength &nbsp;•&nbsp; ◑ = depends / medium &nbsp;•&nbsp; ✗ = weakness</div>
+</div>
+
+<!-- ============================ SECTION 5 ============================ -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-num">5</div>
+    <div class="sec-title">Which One for Which App?</div>
+    <div class="sec-sub">Pick by your client mix</div>
+  </div>
+
+  <div class="cards">
+    <div class="card web">
+      <div class="cscene"><div class="cs-t">Web only<br>(FE + BE)</div><div class="cs-icons">⚛️ ➜ 🍃</div></div>
+      <div class="cpick"><div class="cp-rec">✅ Ⓐ Stateless Cookie</div>
+        <div class="cp-why">A React SPA talking to one backend. Browser auto-handles the cookie, nothing to store in JS. <i>(A plain Ⓒ Session Cookie is also fine for small internal apps.)</i></div></div>
+      <div class="rec-badge">BEST FIT</div>
+    </div>
+
+    <div class="card mobile">
+      <div class="cscene"><div class="cs-t">Web + Mobile</div><div class="cs-icons">⚛️ &nbsp;📱 ➜ 🍃</div></div>
+      <div class="cpick"><div class="cp-rec">✅ Ⓐ Stateless Cookie (web) + Ⓑ Frontend Cookie Token (mobile)</div>
+        <div class="cp-why">Mobile apps have <b>no browser cookie jar</b>. Use Ⓐ on web and Ⓑ <span class="chip">Authorization: Bearer</span> (token in Keychain/Keystore) on mobile — <b>same backend, different clients.</b></div></div>
+      <div class="rec-badge">HYBRID</div>
+    </div>
+
+    <div class="card ent">
+      <div class="cscene"><div class="cs-t">Enterprise internal / server-rendered</div><div class="cs-icons">🏢 🗄️</div></div>
+      <div class="cpick"><div class="cp-rec">✅ Ⓒ Session Cookie</div>
+        <div class="cp-why">One server (or sticky sessions), needs instant force-logout &amp; central control. Mature, simple, server owns the state (JSESSIONID).</div></div>
+      <div class="rec-badge">CLASSIC</div>
+    </div>
+
+    <div class="card scale">
+      <div class="cscene"><div class="cs-t">Microservices / scaled-out / serverless</div><div class="cs-icons">☁️ ⚙️⚙️⚙️</div></div>
+      <div class="cpick"><div class="cp-rec">✅ Ⓐ Stateless Cookie</div>
+        <div class="cp-why">Many backend instances, no shared session store wanted. Any node can verify the token by itself.</div></div>
+      <div class="rec-badge">SCALES</div>
+    </div>
+
+    <div class="card public">
+      <div class="cscene"><div class="cs-t">Public API / 3rd-party / cross-domain</div><div class="cs-icons">🌍 🔌</div></div>
+      <div class="cpick"><div class="cp-rec">✅ Ⓑ Frontend Cookie Token</div>
+        <div class="cp-why">External clients on other domains can’t rely on cookies. Hand out bearer tokens / API keys (<span class="chip">Authorization: Bearer</span>) instead.</div></div>
+      <div class="rec-badge">OPEN</div>
+    </div>
+  </div>
+
+  <div class="default-banner">
+    <div class="db-t">Default pick for most React + Spring Boot web apps</div>
+    <div class="db-m">🍪🔒 Ⓐ Stateless Cookie (JWT in an HttpOnly cookie) &nbsp;+&nbsp; refresh-token rotation</div>
+  </div>
+  <div class="footnote">Best balance of security, scalability and developer experience — add a Ⓑ Frontend Cookie Token (Bearer) path only when mobile or third-party clients join.</div>
+</div>
+
+<div class="author">
+  ✍️ Author — <b>Om Kate</b>
+</div>
+
+</body>
+</html>
